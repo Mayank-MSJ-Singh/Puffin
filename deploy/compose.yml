@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["core", "ingest"]
+    environment:
+      POSTGRES_DB: puffin
+      POSTGRES_USER: puffin
+      POSTGRES_PASSWORD: ${PUFFIN_DB_PASSWORD:-puffin_dev}
+    ports:
+      - "${PUFFIN_PG_PORT:-55432}:5432"
+    volumes:
+      - puffin_pgdata:/var/lib/postgresql/data
+      - ../db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U puffin -d puffin"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  puffin_pgdata:

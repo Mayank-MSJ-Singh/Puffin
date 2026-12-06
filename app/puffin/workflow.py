@@ -5,6 +5,10 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import psycopg
 
 from puffin.domain import (
     AffectedOrderResult,
@@ -203,4 +207,89 @@ def run_reference_investigation(
         contract=contract_result,
         contract_status=contract_status,  # type: ignore[arg-type]
         notes=notes,
+    )
+
+
+def run_postgres_investigation(
+    conn: psycopg.Connection,
+    intent: InvestigationIntent,
+    *,
+    publication_id: str | None = None,
+    order_service_available: bool = True,
+) -> InvestigationResult:
+    """Execute the Step 2 PostgreSQL investigation workflow and verify all evidence."""
+    from puffin.tools.contracts import lookup_governing_contract_pg
+    from puffin.tools.orders import (
+        find_failed_inspection_pg,
+        get_active_publication,
+        query_affected_orders_pg,
+        resolve_vendor_pg,
+    )
+    from puffin.verify import verify_investigation_result_pg
+
+    if publication_id is None:
+        publication_id, _ = get_active_publication(conn)
+
+    vendor = resolve_vendor_pg(conn, publication_id, intent.vendor_query)
+    if vendor is None:
+        return InvestigationResult(
+            publication_id=publication_id,
+            outcome=InvestigationOutcome.NEEDS_CLARIFICATION,
+            order_exposure_status="unknown",
+            contract_status="unresolved",
+            notes=[f"Could not resolve vendor '{intent.vendor_query}'."],
+        )
+
+    incident = find_failed_inspection_pg(conn, publication_id, vendor.vendor_id, intent.incident_date)
+    if incident is None:
+        return InvestigationResult(
+            publication_id=publication_id,
+            outcome=InvestigationOutcome.INSUFFICIENT_EVIDENCE,
+            order_exposure_status="unknown",
+            contract_status="unresolved",
+            notes=[f"No failed inspection found for {vendor.vendor_id} on {intent.incident_date}."],
+        )
+
+    notes: list[str] = []
+    affected_orders: list[AffectedOrderResult] = []
+    order_exposure_status: str = "known"
+
+    if not order_service_available:
+        order_exposure_status = "unknown"
+        notes.append("Order service timed out; order exposure is unknown.")
+    else:
+        affected_orders = query_affected_orders_pg(
+            conn,
+            publication_id,
+            vendor.vendor_id,
+            intent.incident_date,
+            intent.threshold_amount,
+            intent.currency,
+        )
+
+    contract_result, _ = lookup_governing_contract_pg(
+        conn, publication_id, vendor.vendor_id, intent.incident_date
+    )
+    contract_status = "resolved" if contract_result is not None else "unresolved"
+    if contract_result is None:
+        notes.append("No signed governing agreement or amendment found for the incident date.")
+
+    outcome = (
+        InvestigationOutcome.PARTIAL
+        if order_exposure_status == "unknown" or contract_status == "unresolved"
+        else InvestigationOutcome.ANSWERED
+    )
+
+    result = InvestigationResult(
+        publication_id=publication_id,
+        outcome=outcome,
+        incident_id=incident.inspection_id,
+        orders=affected_orders,
+        order_exposure_status=order_exposure_status,  # type: ignore[arg-type]
+        contract=contract_result,
+        contract_status=contract_status,  # type: ignore[arg-type]
+        notes=notes,
+    )
+    return verify_investigation_result_pg(
+        conn, result, vendor_id=vendor.vendor_id, as_of_date=intent.incident_date
     )

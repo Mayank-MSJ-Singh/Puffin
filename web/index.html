@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Puffin · Supplier Incident Assistant</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.3rem; }
+    input, select, textarea, button {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      width: auto;
+      padding: 0.6rem 1.2rem;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge-answered { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .badge-partial { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    pre {
+      background: #0b1120;
+      padding: 0.75rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Puffin · Supplier Incident Assistant</h1>
+    <p class="subtitle">Browser → Rust Gateway → FastAPI → PostgreSQL (Step 2)</p>
+
+    <div class="card">
+      <div class="tabs">
+        <button id="tab-form" type="button" onclick="setMode('form')">Structured Form</button>
+        <button id="tab-text" type="button" class="secondary" onclick="setMode('text')">Free Text (Ollama)</button>
+      </div>
+
+      <div id="mode-form">
+        <div class="row">
+          <div>
+            <label for="publication">Publication</label>
+            <select id="publication"></select>
+          </div>
+          <div>
+            <label for="vendor">Vendor</label>
+            <input id="vendor" value="Alpha Components" />
+          </div>
+          <div>
+            <label for="date">Incident Date</label>
+            <input id="date" type="date" value="2026-03-12" />
+          </div>
+          <div>
+            <label for="threshold">Threshold (USD)</label>
+            <input id="threshold" value="50000.00" />
+          </div>
+        </div>
+      </div>
+
+      <div id="mode-text" class="hidden">
+        <label for="question">Question</label>
+        <textarea id="question" rows="3">Alpha Components failed its inspection on 12 March. Which open customer orders over USD 50,000 are potentially affected, and what does our contract say?</textarea>
+      </div>
+
+      <div style="margin-top: 1rem; display: flex; gap: 0.75rem; align-items: center;">
+        <button type="button" onclick="submitInvestigation()">Run Investigation</button>
+        <span id="status-line" style="color: var(--muted); font-size: 0.88rem;">Signing in...</span>
+      </div>
+    </div>
+
+    <div id="result-card" class="card hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <strong>Investigation Result</strong>
+        <span id="outcome-badge" class="badge"></span>
+      </div>
+      <p id="rendered-answer" style="line-height: 1.5; margin-top: 0.75rem;"></p>
+
+      <table id="orders-table" class="hidden">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Total Value</th>
+            <th>Exposed Value</th>
+            <th>Supply Path</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+
+      <div id="citation-box" style="margin-top: 1rem;" class="hidden">
+        <button id="open-doc-btn" class="secondary" type="button">View Source Page</button>
+        <pre id="doc-preview" class="hidden" style="margin-top: 0.75rem;"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = "form";
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById("mode-form").classList.toggle("hidden", mode !== "form");
+      document.getElementById("mode-text").classList.toggle("hidden", mode !== "text");
+      document.getElementById("tab-form").classList.toggle("secondary", mode !== "form");
+      document.getElementById("tab-text").classList.toggle("secondary", mode !== "text");
+    }
+
+    async function initSession() {
+      const loginResp = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: "puffin-demo-analyst" })
+      });
+      if (!loginResp.ok) {
+        document.getElementById("status-line").textContent = "Login failed";
+        return;
+      }
+      const pubResp = await fetch("/v1/publications");
+      const pubs = await pubResp.json();
+      const select = document.getElementById("publication");
+      select.innerHTML = "";
+      for (const p of pubs) {
+        const opt = document.createElement("option");
+        opt.value = p.publication_id;
+        opt.textContent = p.is_active ? `${p.publication_id} (active)` : p.publication_id;
+        select.appendChild(opt);
+      }
+      document.getElementById("status-line").textContent = "Ready (analyst-demo)";
+    }
+
+    async function submitInvestigation() {
+      const statusEl = document.getElementById("status-line");
+      statusEl.textContent = "Submitting...";
+      document.getElementById("doc-preview").classList.add("hidden");
+
+      const pubId = document.getElementById("publication").value || null;
+      const payload = currentMode === "form"
+        ? {
+            vendor_query: document.getElementById("vendor").value,
+            incident_date: document.getElementById("date").value,
+            threshold_amount: document.getElementById("threshold").value,
+            currency: "USD",
+            publication_id: pubId
+          }
+        : {
+            question: document.getElementById("question").value,
+            publication_id: pubId
+          };
+
+      const resp = await fetch("/v1/investigations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) {
+        statusEl.textContent = `Request failed (${resp.status})`;
+        return;
+      }
+      const { investigation_id, events_url } = await resp.json();
+      statusEl.textContent = `Running ${investigation_id}...`;
+
+      const sse = new EventSource(events_url);
+      sse.addEventListener("completed", async () => {
+        sse.close();
+        await loadResult(investigation_id, pubId);
+      });
+      sse.addEventListener("failed", async () => {
+        sse.close();
+        await loadResult(investigation_id, pubId);
+      });
+    }
+
+    async function loadResult(invId, pubId) {
+      const resp = await fetch(`/v1/investigations/${invId}`);
+      const data = await resp.json();
+      document.getElementById("status-line").textContent = `Done (${data.lifecycle_status})`;
+
+      const card = document.getElementById("result-card");
+      card.classList.remove("hidden");
+
+      if (data.error_message) {
+        document.getElementById("outcome-badge").textContent = "failed";
+        document.getElementById("rendered-answer").textContent = data.error_message;
+        return;
+      }
+
+      const res = data.result;
+      const badge = document.getElementById("outcome-badge");
+      badge.textContent = res.outcome;
+      badge.className = `badge ${res.outcome === "answered" ? "badge-answered" : "badge-partial"}`;
+      document.getElementById("rendered-answer").textContent = data.rendered_answer;
+
+      const ordersTable = document.getElementById("orders-table");
+      const ordersBody = document.getElementById("orders-body");
+      ordersBody.innerHTML = "";
+      if (res.orders && res.orders.length > 0) {
+        ordersTable.classList.remove("hidden");
+        for (const o of res.orders) {
+          const tr = document.createElement("tr");
+          const paths = o.paths.map(p => p.join(" → ")).join("; ");
+          tr.innerHTML = `<td>${o.order_id}</td><td>${o.currency} ${o.order_value}</td><td>${o.currency} ${o.exposed_line_value}</td><td>${paths}</td>`;
+          ordersBody.appendChild(tr);
+        }
+      } else {
+        ordersTable.classList.add("hidden");
+      }
+
+      const citationBox = document.getElementById("citation-box");
+      if (res.contract) {
+        citationBox.classList.remove("hidden");
+        const btn = document.getElementById("open-doc-btn");
+        btn.textContent = `View ${res.contract.revision}, Page ${res.contract.page} (Clause ${res.contract.clause})`;
+        btn.onclick = async () => {
+          const query = pubId ? `?publication_id=${encodeURIComponent(pubId)}` : "";
+          const docResp = await fetch(`/v1/documents/${res.contract.revision}/pages/${res.contract.page}${query}`);
+          const docJson = await docResp.json();
+          const preview = document.getElementById("doc-preview");
+          preview.textContent = JSON.stringify(docJson, null, 2);
+          preview.classList.remove("hidden");
+        };
+      } else {
+        citationBox.classList.add("hidden");
+      }
+    }
+
+    initSession();
+  </script>
+</body>
+</html>
