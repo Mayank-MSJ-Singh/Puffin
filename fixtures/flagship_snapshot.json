@@ -1,0 +1,107 @@
+{
+  "publication_id": "demo-2026-03-12",
+  "as_of_date": "2026-03-12",
+  "vendors": [
+    {
+      "vendor_id": "V-17",
+      "name": "Alpha Components",
+      "aliases": ["Alpha", "Alpha Components Inc."],
+      "organization": "default"
+    }
+  ],
+  "inspections": [
+    {
+      "inspection_id": "I-42",
+      "vendor_id": "V-17",
+      "inspection_date": "2026-03-12",
+      "outcome": "failed",
+      "source_ref": "insp-log-2026-03-12#I-42"
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "edge-17-8",
+      "source_id": "V-17",
+      "target_id": "C-8",
+      "edge_type": "supplies",
+      "validity": { "valid_from": "2026-01-01", "valid_to": null },
+      "organization": "default",
+      "source_ref": "bom-2026-q1",
+      "revision": "rev-1"
+    },
+    {
+      "edge_id": "edge-8-3",
+      "source_id": "C-8",
+      "target_id": "P-3",
+      "edge_type": "used_in",
+      "validity": { "valid_from": "2026-01-01", "valid_to": null },
+      "organization": "default",
+      "source_ref": "bom-2026-q1",
+      "revision": "rev-1"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "SO-101",
+      "snapshot_id": "demo-2026-03-12",
+      "status": "accepted",
+      "currency": "USD",
+      "lines": [
+        {
+          "line_id": "order-101-line-1",
+          "product_id": "P-3",
+          "quantity": 10,
+          "extended_value": "12000.00"
+        },
+        {
+          "line_id": "order-101-line-2",
+          "product_id": "P-9",
+          "quantity": 5,
+          "extended_value": "50000.00"
+        }
+      ]
+    }
+  ],
+  "agreements": [
+    {
+      "agreement_id": "AGR-17",
+      "vendor_id": "V-17",
+      "revision": "A1",
+      "signed": true,
+      "validity": { "valid_from": "2025-01-01", "valid_to": null },
+      "supersedes": null,
+      "document_hash": "sha256:a1-placeholder",
+      "clauses": [
+        {
+          "evidence_id": "A1-p3-cl4.1",
+          "revision": "A1",
+          "clause": "4.1",
+          "page": 3,
+          "quote": "Supplier has 30 calendar days to cure.",
+          "finding": "Base agreement A1 gives the supplier thirty calendar days to cure.",
+          "credit_due": "undetermined"
+        }
+      ]
+    },
+    {
+      "agreement_id": "AGR-17",
+      "vendor_id": "V-17",
+      "revision": "A2",
+      "signed": true,
+      "validity": { "valid_from": "2026-03-01", "valid_to": null },
+      "supersedes": "A1",
+      "document_hash": "sha256:a2-placeholder",
+      "clauses": [
+        {
+          "evidence_id": "A2-p2-cl4.2",
+          "revision": "A2",
+          "clause": "4.2",
+          "page": 2,
+          "quote": "Supplier has 10 calendar days to cure.",
+          "finding": "Amendment A2 gives the supplier ten calendar days to cure.",
+          "credit_due": "undetermined"
+        }
+      ]
+    }
+  ]
+}

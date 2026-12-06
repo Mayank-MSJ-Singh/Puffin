@@ -1,0 +1,74 @@
+{
+  "question": "Alpha Components failed its inspection on 12 March. Which open customer orders over USD 50,000 are potentially affected, and what does our contract say?",
+  "cases": {
+    "flagship": {
+      "publication_id": "demo-2026-03-12",
+      "outcome": "answered",
+      "incident_id": "I-42",
+      "order_exposure_status": "known",
+      "contract_status": "resolved",
+      "orders": [
+        {
+          "order_id": "SO-101",
+          "currency": "USD",
+          "order_value": "62000.00",
+          "exposed_line_value": "12000.00",
+          "paths": [["V-17", "C-8", "P-3"]]
+        }
+      ],
+      "contract": {
+        "revision": "A2",
+        "clause": "4.2",
+        "page": 2,
+        "credit_due": "undetermined"
+      }
+    },
+    "exact_threshold_50k": {
+      "outcome": "answered",
+      "order_exposure_status": "known",
+      "contract_status": "resolved",
+      "orders": []
+    },
+    "duplicate_supply_path": {
+      "outcome": "answered",
+      "order_exposure_status": "known",
+      "contract_status": "resolved",
+      "orders": [
+        {
+          "order_id": "SO-101",
+          "currency": "USD",
+          "order_value": "62000.00",
+          "exposed_line_value": "12000.00",
+          "paths": [
+            ["V-17", "C-8", "P-3"],
+            ["V-17", "C-12", "P-3"]
+          ]
+        }
+      ]
+    },
+    "missing_signed_amendment": {
+      "outcome": "partial",
+      "order_exposure_status": "known",
+      "contract_status": "unresolved",
+      "orders": [
+        {
+          "order_id": "SO-101",
+          "order_value": "62000.00",
+          "exposed_line_value": "12000.00"
+        }
+      ],
+      "contract": null
+    },
+    "order_service_timeout": {
+      "outcome": "partial",
+      "order_exposure_status": "unknown",
+      "contract_status": "resolved",
+      "orders": [],
+      "contract": {
+        "revision": "A2",
+        "clause": "4.2",
+        "page": 2
+      }
+    }
+  }
+}
